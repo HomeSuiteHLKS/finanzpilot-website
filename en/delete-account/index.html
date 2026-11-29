@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Delete account – FinanzPilot</title>
+<link rel="alternate" hreflang="de" href="https://finanzpilot.homesuite.ch/konto-loeschen">
+<!-- Beim Deployment ersetzt (öffentliche Werte, keine Secrets): -->
+<meta name="fp-supabase-url" content="https://kjhamozruwnoqvqagucr.supabase.co">
+<meta name="fp-supabase-key" content="sb_publishable_2WcRyY2Es8m8I4YWMf2SiA_M-VCHBHf">
+<style>
+  :root { --bg:#fff; --fg:#1b1f24; --muted:#5b6470; --accent:#0b6e4f; --danger:#b3261e; --line:#d9dee4; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#121417; --fg:#e7eaee; --muted:#a2abb6; --accent:#5cc79b; --danger:#f2b8b5; --line:#2c3138; } }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.5 system-ui,-apple-system,sans-serif; }
+  main { max-width:560px; margin:0 auto; padding:32px 16px; }
+  h1 { font-size:1.6rem; } p.muted { color:var(--muted); }
+  input, button { font:inherit; padding:10px 12px; border-radius:8px; border:1px solid var(--line); width:100%; box-sizing:border-box; margin:6px 0; background:var(--bg); color:var(--fg); }
+  button { background:var(--accent); color:#fff; border:0; cursor:pointer; } button.danger { background:var(--danger); }
+  button:disabled { opacity:.5; cursor:default; } .step { display:none; } .step.on { display:block; }
+  nav a { margin-right:12px; color:var(--accent); } .muted { color:var(--muted); }
+  .msg { margin-top:12px; } ol { padding-left:20px; }
+</style>
+</head>
+<body>
+<main>
+<nav style="margin-bottom:8px" class="muted"><a href="/en/">FinanzPilot</a><a href="/en/support/">Support</a><a href="/en/privacy/">Privacy</a><a href="/en/terms/">Terms of use</a><a href="/en/delete-account/">Delete account</a><a href="/" lang="de">Deutsch</a></nav>
+  <h1>Delete your FinanzPilot account</h1>
+  <p>You can delete your account at any time – the easiest way is directly in the app under
+     <strong>Settings → Account &amp; sync → Delete account</strong>.</p>
+  <p>You can also do it here without the app:</p>
+  <ol>
+    <li>Sign in with your email address (you will receive a code).</li>
+    <li>Confirm the deletion.</li>
+  </ol>
+  <p class="muted">This deletes: your account, all financial data stored in the cloud,
+     connected devices and sign-in methods. This page cannot delete data stored only on your devices –
+     remove the app or delete the data in the app for that.
+     If you signed in with Apple and have not set up email sign-in, please delete your
+     account in the app. You cancel an active subscription separately in the App Store or on Google Play.
+     The deletion takes effect immediately and cannot be undone.</p>
+
+  <section id="s1" class="step on">
+    <input id="email" type="email" autocomplete="email" placeholder="Email address">
+    <button id="send">Send code</button>
+  </section>
+  <section id="s2" class="step">
+    <input id="code" inputmode="numeric" autocomplete="one-time-code" placeholder="Code from the email">
+    <button id="verify">Sign in</button>
+  </section>
+  <section id="s3" class="step">
+    <p>Type <strong>DELETE</strong> to confirm:</p>
+    <input id="confirm" autocomplete="off">
+    <button id="delete" class="danger" disabled>Permanently delete account</button>
+  </section>
+  <p id="msg" class="msg" role="status"></p>
+<footer class="muted" style="margin-top:3rem;font-size:.9rem">© 2026 HomeSuite · Elvis Sabanovic · <a href="mailto:homesuitehlks@outlook.com">homesuitehlks@outlook.com</a> · <a href="/en/legal-notice/">Legal notice</a></footer>
+</main>
+<script type="module">
+  import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+  const meta = (n) => document.querySelector(`meta[name="${n}"]`).content;
+  const sb = createClient(meta("fp-supabase-url"), meta("fp-supabase-key"), { auth: { persistSession: false } });
+  const $ = (id) => document.getElementById(id);
+  const show = (n) => ["s1","s2","s3"].forEach((s, i) => $(s).classList.toggle("on", i === n));
+  const say = (t) => { $("msg").textContent = t; };
+  // Nutzerfreundliche Meldungen, keine technischen Details (P4 §42).
+  const fail = () => say("That did not work. Please try again.");
+
+  $("send").onclick = async () => {
+    const { error } = await sb.auth.signInWithOtp({ email: $("email").value.trim(), options: { shouldCreateUser: false } });
+    if (error) return fail();
+    say("We have sent you a code."); show(1);
+  };
+  $("verify").onclick = async () => {
+    const { error } = await sb.auth.verifyOtp({ email: $("email").value.trim(), token: $("code").value.trim(), type: "email" });
+    if (error) return say("The code is invalid or has expired.");
+    say(""); show(2);
+  };
+  $("confirm").oninput = () => { $("delete").disabled = $("confirm").value.trim().toUpperCase() !== "DELETE"; };
+  $("delete").onclick = async () => {
+    const { error } = await sb.rpc("delete_account");
+    if (error) return fail();
+    await sb.auth.signOut({ scope: "local" }).catch(() => {});
+    show(-1); say("Your account and all cloud data have been deleted.");
+  };
+</script>
+</body>
+</html>
